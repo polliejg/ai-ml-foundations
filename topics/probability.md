@@ -180,7 +180,7 @@ Training a classifier with cross-entropy is doing MLE under a categorical likeli
 
 ### Probabilistic Interpretation of Regularization
 
-**L2 (weight decay):** minimizing $L(θ) + \lambda\|\theta\|^2$ is equivalent to MAP estimation with a Gaussian prior $p(\theta) = \mathcal{N}(0, \frac{1}{2\lambda}I)$.
+**L2 (weight decay):** minimizing $\text{NLL}(\theta) + \lambda\|\theta\|^2$ is equivalent to MAP estimation with a Gaussian prior $p(\theta) = \mathcal{N}(0, \frac{1}{2\lambda}I)$ (for Gaussian-noise regression $\|y - X\beta\|^2 + \lambda\|\beta\|^2$ with noise variance $\sigma^2$, the corresponding prior is $\mathcal{N}(0, \frac{\sigma^2}{\lambda}I)$).
 
 **L1 (LASSO):** equivalent to MAP with a Laplace prior $p(\theta) \propto e^{-\lambda\|\theta\|_1}$. The sharp peak of the Laplace at 0 induces sparsity.
 

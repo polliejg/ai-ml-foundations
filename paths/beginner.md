@@ -132,13 +132,22 @@ This book was designed to bridge exactly the gap between general mathematics and
 
 ---
 
+## Stage 8: First Applied Models & Build Checkpoints
+
+Do not wait until you finish all pure math to write code. Pair Stages 5–7 with the applied topic pages and small from-scratch implementations:
+
+- **Read:** [Traditional Machine Learning](../topics/machine-learning.md) and [Deep Learning](../topics/deep-learning.md)
+- **Watch & Code:** Andrej Karpathy — *Neural Networks: Zero to Hero* (free on YouTube: https://karpathy.ai/zero-to-hero.html)
+- **Mandatory coding checkpoints before moving on:**
+  1. Implement OLS, Ridge, and Logistic Regression from scratch in NumPy (no scikit-learn) and verify against closed-form / finite-difference gradients.
+  2. Build a scalar autograd engine (`micrograd`-style) and train a 2-layer MLP from scratch.
+  3. Build and train a tiny character-level decoder-only Transformer in PyTorch (`nanoGPT`-style).
+
+---
+
 ## What's Next
 
-After completing this path, you have the mathematical foundation to:
-- Read and understand ML research papers
-- Follow derivations in textbooks like Goodfellow et al.'s Deep Learning
-- Explore the Applied AI & Machine Learning topics (e.g., [Deep Learning](../topics/deep-learning.md), [Computer Vision](../topics/computer-vision.md)) to see the models in action
-- Move to the [Practitioner Path](practitioner.md) for deeper, applied topics
-- Begin implementing models from mathematical first principles
-
-The next step is to start implementing. The best mathematical understanding comes from working through derivations *and* writing code that reflects those derivations.
+After completing this path, you have the mathematical and coding foundation to:
+- Read and implement standard ML and deep learning papers
+- Move to the [Practitioner Path](practitioner.md) to master matrix calculus, optimization, information theory, and modern LLM/RL foundations
+- Eventually specialize via the [Research Engineer Path](research-engineer.md) or [Researcher Path](researcher.md), backed by the [Capstones](capstones.md)

@@ -205,7 +205,7 @@ Algorithm for computing gradients of the loss with respect to all parameters in 
 Normalizes a layer's inputs to have zero mean and unit variance over the mini-batch, then applies learnable scale γ and shift β. Reduces internal covariate shift, allows higher learning rates, and provides slight regularization.
 
 **Dropout**
-Randomly zeroes activations with probability p during training, then multiplies by 1/(1−p) at test time. Acts as a regularizer; approximately equivalent to training an ensemble of 2ⁿ models sharing parameters.
+Randomly zeroes activations with probability p during training; to preserve expected activation magnitude, either scale by 1/(1−p) during training (inverted dropout, standard in PyTorch/JAX) or multiply by (1−p) at test time. Acts as a regularizer; approximately equivalent to training an ensemble of 2ⁿ models sharing parameters.
 
 **Gradient Clipping**
 Caps the gradient norm to a maximum threshold: if ‖g‖ > t, replace g with g·t/‖g‖. Prevents exploding gradients in RNNs and very deep networks.
@@ -240,6 +240,61 @@ A Hilbert space of functions H_k associated with a kernel k, with the reproducin
 
 **Support Vector Machine (SVM)**
 A classifier that finds the maximum-margin hyperplane separating two classes. The margin is maximized by solving a convex QP. The dual formulation depends only on kernel evaluations — enabling nonlinear classification via the kernel trick.
+
+---
+
+## Frontier Systems, Scaling & Post-Training
+
+**Arithmetic Intensity**
+The ratio of floating-point operations (FLOPs) to bytes transferred from memory (FLOPs/byte). Determines whether an operation is compute-bound (intensity > accelerator ridge point, e.g., prefill GEMMs) or memory-bandwidth-bound (intensity < ridge point, e.g., autoregressive decode at small batch size).
+
+**Flow Matching**
+A continuous-time generative modeling framework that learns a velocity field v_θ(x_t, t) transporting noise x_0 ~ N(0, I) to data x_1 along simple (often straight-line / rectified) interpolation paths, avoiding the complex noise-schedule tuning and curved trajectories of classical DDPMs.
+
+**FSDP / ZeRO (Fully Sharded Data Parallel)**
+Distributed data-parallel training strategies that partition optimizer states (ZeRO-1), gradients (ZeRO-2), and model parameters (ZeRO-3 / FSDP) across workers, gathering parameters on demand via AllGather and reducing gradients via ReduceScatter to eliminate memory redundancy.
+
+**GRPO (Group Relative Policy Optimization)**
+A critic-free policy-gradient algorithm used in RLVR (e.g., DeepSeek-R1) that samples a group of G completions per prompt, computes group-normalized advantages A_i = (r_i − mean(r)) / std(r), and applies a clipped PPO-style objective with a KL penalty—removing the memory and instability of a separate value network.
+
+**KV Cache**
+In autoregressive transformer decoding, the cached Key and Value projections of all prior tokens so each new token avoids recomputing past K/V tensors. Total memory scales as 2 · L · n_kv · d_h · bytes · S · B, making KV cache bandwidth the dominant bottleneck in long-context inference.
+
+**MFU (Model FLOPs Utilization)**
+The ratio of observed throughput (measured in required model FLOPs/sec, e.g., ~6ND per training step for dense transformers) to the accelerator's theoretical peak FLOPs/sec. Standard efficiency metric for large-scale training clusters (typically 35–55% on frontier GPU clusters).
+
+**μP (Maximal Update Parameterization)**
+A width-scaling parameterization for initialization, learning rates, and multipliers such that hidden representations and feature updates stay Θ(1) as network width grows. Enables zero-shot hyperparameter transfer from small proxy models to frontier-scale models.
+
+**Muon**
+An optimizer for 2D hidden weight matrices that orthogonalizes the momentum update matrix via fast Newton-Schulz iterations (approximating the nearest semi-orthogonal matrix / steepest descent under the spectral norm), often achieving faster convergence than AdamW in LLM pretraining.
+
+**PagedAttention**
+An inference-serving memory-management algorithm (introduced in vLLM) that partitions each sequence's KV cache into non-contiguous fixed-size blocks (analogous to OS virtual memory pages), eliminating fragmentation and enabling prefix sharing and high-throughput continuous batching.
+
+**RLVR (Reinforcement Learning with Verifiable Rewards)**
+Post-training LLMs with online RL against deterministic, programmatic verifiers (unit tests, math answer checkers, compilers, formal provers) rather than learned human-preference reward models. Drives emergent long-horizon reasoning behaviors such as self-verification and backtracking.
+
+**RMSNorm (Root Mean Square Normalization)**
+A simplified layer normalization that normalizes activations solely by their root-mean-square magnitude (omitting mean centering): RMSNorm(x) = g ⊙ x / √(mean(x²) + ε). Standard in modern LLMs due to lower memory traffic and equal or better stability than LayerNorm.
+
+**Roofline Model**
+A hardware performance model bounding attainable compute throughput by min(Peak FLOPs/s, Memory Bandwidth × Arithmetic Intensity). Essential for diagnosing whether a kernel or model layer is bottlenecked by compute or memory bandwidth.
+
+**RoPE (Rotary Position Embedding)**
+A positional encoding that rotates Query and Key vector pairs by position-dependent angles so that their inner product q_mᵀ k_n depends strictly on relative offset (m − n). Standard in modern LLMs and extensible to long contexts via frequency scaling (e.g., YaRN).
+
+**Sparse Autoencoder (SAE)**
+An overcomplete autoencoder with a sparsity penalty (L1, TopK, or JumpReLU) trained on neural network activations to decompose polysemantic neurons into interpretable, monosemantic features—a core tool in mechanistic interpretability.
+
+**SwiGLU**
+A gated feed-forward activation block used in modern LLMs: SwiGLU(x) = (SiLU(x W_gate) ⊙ (x W_up)) W_down. Typically uses an intermediate width of (8/3)d to match the parameter count of a standard 4d FFN while consistently lowering validation loss.
+
+**Tensor Parallelism (TP)**
+Intra-layer model parallelism (Megatron-LM) that splits individual weight matrices across GPUs (column-parallel followed by row-parallel linear layers), requiring fast high-bandwidth interconnects (e.g., NVLink) for per-layer AllReduce / ReduceScatter communication.
+
+**WSD (Warmup-Stable-Decay)**
+A learning rate schedule with linear warmup, an extended constant-LR plateau, and a short rapid decay (annealing) phase. Replaces cosine decay in frontier pretraining because checkpoints along the plateau can be annealed on demand without pre-committing to a total token budget.
 
 ---
 

@@ -64,7 +64,13 @@ $$\hat{x}_i = \frac{x_i - \mu_B}{\sqrt{\sigma^2_B + \varepsilon}}, \qquad y_i = 
 
 $\gamma, \beta$ are learnable. At test time, running statistics accumulated during training replace $\mu_B$ and $\sigma^2_B$.
 
-**Layer Normalization:** normalize across the feature dimension for each sample independently — not across the batch. Does not depend on batch size; preferred for transformers.
+**Layer Normalization:** normalize across the feature dimension for each sample independently — not across the batch. Does not depend on batch size; preferred for sequence models.
+
+**RMSNorm (Root Mean Square Normalization):** drops mean-centering and normalizes solely by root-mean-square magnitude:
+
+$$\text{RMSNorm}(x) = \frac{x}{\sqrt{\frac{1}{d}\sum_{i=1}^d x_i^2 + \varepsilon}} \odot g$$
+
+Standard in modern frontier LLMs (Llama, Gemma, DeepSeek, Qwen) — matches or improves LayerNorm stability with lower memory traffic.
 
 ### Dropout
 
@@ -128,30 +134,34 @@ $$\text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{QK^\top}{\sqrt{d_k}}\r
 
 $Q, K \in \mathbb{R}^{n \times d_k}$ (queries and keys), $V \in \mathbb{R}^{n \times d_v}$ (values). Each entry of $QK^\top/\sqrt{d_k}$ is a compatibility score between a query and a key; softmax converts these to attention weights; the output is a weighted sum of values.
 
-**Transformer block:**
+**Modern Pre-Norm Transformer Block (Llama / Gemma / Qwen / DeepSeek style):**
 
 ```mermaid
 graph TD
-    X["Input x"] --> LN1["LayerNorm"]
-    LN1 --> MHA["Multi-Head\nSelf-Attention"]
+    X["Input x"] --> LN1["RMSNorm"]
+    LN1 --> MHA["Multi-Head / GQA\nSelf-Attention\n(+ RoPE, QK-Norm)"]
     MHA --> Add1[" + "]
     X --> Add1
-    Add1 --> LN2["LayerNorm"]
-    LN2 --> FFN["Feed-Forward\nNetwork\nd → 4d → d"]
+    Add1 --> LN2["RMSNorm"]
+    LN2 --> FFN["SwiGLU FFN\nd → (8/3)d → d"]
     FFN --> Add2[" + "]
     Add1 --> Add2
     Add2 --> Out["Output"]
 ```
 
-$$x \leftarrow x + \text{MultiHead}(\text{LN}(x))$$
+$$x \leftarrow x + \text{Attention}(\text{RMSNorm}(x))$$
 
-$$x \leftarrow x + \text{FFN}(\text{LN}(x)) \qquad \text{where } \text{FFN}(x) = W_2\,\text{ReLU}(W_1 x + b_1) + b_2$$
+$$x \leftarrow x + \text{SwiGLU}(\text{RMSNorm}(x))$$
 
-**Positional encoding:** attention is permutation-invariant, so position information must be injected:
+where modern LLMs replace the original 2017 ReLU FFN and sinusoidal embeddings with four standard upgrades:
 
-$$\text{PE}(\text{pos}, 2i) = \sin\!\left(\frac{\text{pos}}{10000^{2i/d}}\right), \qquad \text{PE}(\text{pos}, 2i+1) = \cos\!\left(\frac{\text{pos}}{10000^{2i/d}}\right)$$
+1. **Pre-Norm (instead of Post-Norm):** placing normalization on the residual branch before attention/FFN keeps an unobstructed identity gradient path through the residual stream, enabling stable training of 100+ layer transformers without delicate warmup hacks.
+2. **SwiGLU Gated FFN:** replaces $W_2\,\text{ReLU}(W_1 x + b_1) + b_2$ with a multiplicative gate (typically no bias, hidden dim $\approx \frac{8}{3}d$ to match parameter count):
+   $$\text{SwiGLU}(x) = \left(\text{SiLU}(x W_{\text{gate}}) \odot (x W_{\text{up}})\right) W_{\text{down}}$$
+3. **RoPE (Rotary Position Embedding):** replaces additive sinusoidal encodings ($\text{PE}(\text{pos}, 2i) = \sin(\text{pos}/10000^{2i/d})$) by rotating each 2D pair of dimensions in $Q$ and $K$ by angle $m\theta_i$ (where $\theta_i = \text{base}^{-2i/d}$). Because $R_m^\top R_n = R_{n-m}$, the attention logit $(R_m q)^\top (R_n k) = q^\top R_{n-m} k$ depends strictly on **relative position** $(n - m)$ and extends cleanly to long contexts via frequency scaling (e.g., YaRN).
+4. **QK-Norm:** applies RMSNorm to queries and keys before the dot product to prevent attention logit growth and entropy collapse at large scale.
 
-These sinusoids allow the model to attend by relative position.
+For hardware-efficient attention (FlashAttention, GQA, MLA), MoE layers, and hybrid SSM architectures, see [Frontier Research](frontier-research.md), [ML Systems & Hardware](ml-systems-and-hardware.md), and [Scaling & Training Dynamics](scaling-and-training-dynamics.md).
 
 ---
 
@@ -191,6 +201,6 @@ These sinusoids allow the model to attend by relative position.
 7. Dropout — regularization effect, test-time behavior, approximate Bayes
 8. CNNs — convolution as linear operator, weight sharing, receptive field, ResNets
 9. RNNs and LSTMs — BPTT, gating, additive cell update as gradient highway
-10. Attention — scaled dot-product, Q/K/V formulation, causal masking
-11. Transformers — multi-head attention, positional encoding, transformer block
-12. Modern training — LR warmup, cosine decay, gradient clipping, mixed precision
+10. Attention — scaled dot-product, Q/K/V formulation, causal masking, KV caching
+11. Modern Transformers — Pre-Norm, RMSNorm, SwiGLU, RoPE, QK-Norm, GQA
+12. Modern training — WSD & cosine schedules, gradient clipping, BF16/FP8 mixed precision, $\mu$P

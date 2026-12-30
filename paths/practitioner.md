@@ -12,12 +12,11 @@ Not all math is equally useful for all practitioners. Focus based on your work:
 
 | Domain | Highest Leverage Topics |
 |---|---|
-| Deep Learning (general) | Matrix calculus, optimization (Adam, landscape), information theory (cross-entropy, KL) |
-| Computer Vision | SVD, convolutions as linear maps, equivariance (group theory basics) |
-| NLP / LLMs | Attention as inner products, information theory, Bayesian calibration |
-| Reinforcement Learning | Probability (MDPs, policy gradients), optimization (trust regions), information theory (KL in PPO/RLHF) |
-| Classical ML / Tabular | Statistics (bias-variance, regularization theory), optimization (duality, SVM) |
-| Generative Models | Probability (latent variables, MCMC), information theory (KL, JS divergence) |
+| Deep Learning / LLMs | Matrix calculus, [Deep Learning](../topics/deep-learning.md), [NLP](../topics/nlp.md), optimization (AdamW, WSD, Muon), information theory |
+| ML Systems & Scaling | [ML Systems & Hardware](../topics/ml-systems-and-hardware.md) (roofline, Triton), [Distributed Training](../topics/distributed-training-and-inference.md) (FSDP, TP, KV cache) |
+| Post-Training & RL | [Reinforcement Learning](../topics/reinforcement-learning.md), [Post-Training & RLVR](../topics/post-training-and-rlvr.md) (PPO, DPO, GRPO), KL penalties |
+| Computer Vision & Generative | [Computer Vision](../topics/computer-vision.md), [Generative & Multimodal](../topics/generative-and-multimodal.md) (Flow Matching, DiT, SigLIP) |
+| Classical ML / Tabular | [Traditional ML](../topics/machine-learning.md), statistics (bias-variance, regularization), optimization (duality, SVM) |
 
 ---
 
@@ -125,6 +124,15 @@ Go beyond the basics with topics directly relevant to modern deep learning.
 
 ---
 
+## Module 7: Modern LLM & Systems Bridge
+
+Before advancing to systems or research tracks, close the gap between textbook deep learning and modern LLM engineering:
+
+- **Study:** [Deep Learning](../topics/deep-learning.md) (modern Pre-Norm/RMSNorm/SwiGLU/RoPE block), [NLP](../topics/nlp.md), [ML Systems & Hardware](../topics/ml-systems-and-hardware.md) (Roofline model, BF16 vs. FP32 master weights, FlashAttention basics)
+- **Build Checkpoint:** Complete **Capstone 1** in [Capstones](capstones.md) — implement a byte-level BPE tokenizer and a modern Llama-style Transformer (RoPE, RMSNorm, SwiGLU, GQA, KV cache, AdamW + WSD schedule) from scratch in PyTorch and train it on a clean text corpus.
+
+---
+
 ## Recommended Reading Order
 
 1. MIT 18.S096 (Matrix Calculus) — 2 weeks
@@ -133,15 +141,16 @@ Go beyond the basics with topics directly relevant to modern deep learning.
 4. MacKay Information Theory (Chapters 1–6) — 2 weeks
 5. MIT 18.065 (selected lectures on SVD, PCA, randomized linear algebra) — 2 weeks
 6. MIT 18.650 (Statistics for Applications) — 3 weeks
+7. Modern LLM & Systems Bridge + Capstone 1 — 3–4 weeks
 
-This is a 15-week program at serious but sustainable pace. The order matters — matrix calculus and optimization come first because they unlock understanding of virtually everything else.
+This is an ~18-week program at a serious but sustainable pace. Matrix calculus and optimization come first because they unlock derivations everywhere else; Capstone 1 ensures you can turn theory into clean, profiled PyTorch code.
 
 ---
 
 ## What's Next
 
-After this path, you can read and follow derivations in any standard ML paper. The next step depends on your goals:
+After this path, you can specialize based on your goals:
 
-- **Research:** move to the [Researcher Path](researcher.md) for measure theory, functional analysis, learning theory, and advanced optimization
-- **Applied:** apply this foundation to specific domains using the [Computer Vision](../topics/computer-vision.md), [NLP](../topics/nlp.md), and [Reinforcement Learning](../topics/reinforcement-learning.md) topics
-- **Production:** study the engineering tradeoffs in model compression (quantization, pruning, distillation) and efficient inference — all grounded in the math here
+- **Research Engineer / ML Systems:** move to the [Research Engineer Path](research-engineer.md) for GPU/Triton kernels, 5D distributed training, FP8 numerics, and inference/RL serving systems
+- **Research:** move to the [Researcher Path](researcher.md) for scaling laws, $\mu$P, RLVR/GRPO, multimodal/interpretability research, and optional rigorous math theory
+- **Hands-On Projects:** work systematically through the [Capstones](capstones.md)

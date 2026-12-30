@@ -19,9 +19,9 @@ A **Markov Decision Process** is a 5-tuple $(\mathcal{S}, \mathcal{A}, P, R, \ga
 
 ```mermaid
 graph LR
-    Agent -->|"action $a_t$"| Environment
-    Environment -->|"state $s_{t+1}$"| Agent
-    Environment -->|"reward $r_t$"| Agent
+    Agent -->|"action aₜ"| Environment
+    Environment -->|"state sₜ₊₁"| Agent
+    Environment -->|"reward rₜ"| Agent
 ```
 
 The **Markov property:** $P(s_{t+1} \mid s_t, a_t, s_{t-1}, a_{t-1}, \ldots) = P(s_{t+1} \mid s_t, a_t)$. The future depends only on the present state and action.
@@ -167,6 +167,8 @@ Loss: $-\mathbb{E}[\log \sigma(R_\phi(x, y_w) - R_\phi(x, y_l))]$ where $y_w$ is
 $$\max_\theta\, \mathbb{E}_{x \sim \mathcal{D},\, y \sim \pi_\theta}\!\left[R_\phi(x, y)\right] - \beta \cdot \text{KL}(\pi_\theta(\cdot \mid x) \| \pi_{\text{SFT}}(\cdot \mid x))$$
 
 The KL penalty prevents the policy from exploiting the reward model (reward hacking). $\beta$ controls the tradeoff between reward maximization and staying close to the pretrained model. Optimized with PPO.
+
+> **Modern Frontier Post-Training:** Frontier reasoning and agentic models have moved beyond classical PPO-based RLHF to **DPO**, **critic-free RLVR (GRPO, RLOO, DAPO)** against programmatic verifiers, and **multi-turn agentic RL** in executable environments. See [Post-Training, RLVR & Agents](post-training-and-rlvr.md) for the full frontier treatment.
 
 ---
 

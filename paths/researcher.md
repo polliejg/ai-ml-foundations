@@ -1,214 +1,133 @@
 # Researcher Path
 
-**Goal:** Build the mathematical depth required to engage with frontier ML research, derive new results, and contribute to theory. This path does not skip steps.
+**Goal:** Build the mathematical depth, empirical research discipline, systems literacy, and experimental rigor required to engage with and contribute to modern AI research.
 
-**Assumed background:** Comfortable with all topics in the [Practitioner Path](practitioner.md) — matrix calculus, convex optimization, probability, statistics, information theory.
+**Assumed background:** Solid mastery of the [Practitioner Path](practitioner.md) — matrix calculus, convex optimization, probability, statistics, information theory, and building a modern Transformer from scratch in PyTorch or JAX.
 
----
-
-## A Note on Depth
-
-At the research level, mathematics is not a collection of tools to apply — it is a language in which you both read others' results and write your own. The difference between a practitioner and a researcher is not which topics they have seen, but how deeply they can work within them. For this path, "understanding a topic" means being able to prove the main theorems, not just apply the results.
+> **Why this path looks different from a classical pure-math PhD syllabus:** Modern AI research is an **empirical science** conducted at scale on real hardware. Pure math (measure theory, smooth manifolds) is valuable for specific theory subfields, so it is provided below as an *Optional Theoretical Foundations Deep-Dive* — **not** as a multi-year gatekeeper before you learn scaling laws, $\mu$P, RLVR, systems physics, and controlled ablations.
 
 ---
 
-## Module 1: Real Analysis and Measure Theory
+## Core Research Pillars
 
-Real analysis is the foundation beneath calculus and probability. Measure theory is the rigorous foundation of modern probability theory. Without these, proofs involving limits, convergence, and continuous distributions rest on shaky ground.
+### Module 1: Scaling Laws, $\mu$P & Pretraining Science
 
-**Why it matters for ML research:**
-- Convergence proofs for optimization algorithms require careful limit arguments
-- Rigorous probability (e.g., for PAC-Bayes bounds, generalization theory) requires σ-algebras and measurability
-- Functional analysis (Module 2) requires metric spaces and completeness
+Large-scale pretraining cannot rely on trial-and-error hyperparameter tuning — it requires small-scale proxy experiments that extrapolate reliably.
 
-**Study:**
+- **Topic Page:** [Scaling Laws & Training Dynamics](../topics/scaling-and-training-dynamics.md)
+- **Primary Course (Free):** Stanford CS336 — *Language Modeling from Scratch* (Architectures, Scaling Laws, and Data modules): https://stanford-cs336.github.io/
+- **Core Papers:** Chinchilla (Hoffmann et al., 2022), $\mu$P (Yang et al., 2022), Llama 3 Technical Report (2024), DeepSeek-V3 Technical Report (2024), FineWeb / DCLM (2024), Muon (Jordan et al., 2024)
+- **Key Competencies:**
+  - Fit isoFLOP scaling curves and extrapolate compute-optimal vs. inference-optimal $(N^*, D^*)$
+  - Implement $\mu$P parameterization and run a **Coordinate Check** verifying width-invariant activation and update norms
+  - Diagnose loss spikes, gradient norm explosions, and attention entropy collapse (QK-Norm, Z-loss, residual scaling, WSD schedules)
+  - Understand pretraining data curation (MinHash/LSH dedup, model-based filtering, data mixing, mid-training annealing)
+- **Build Milestone:** Complete **Capstone 3** (IsoFLOP Scaling Study + $\mu$P Verification) in [Capstones](capstones.md).
 
-**Real Analysis:** Work through the first 8 chapters of Rudin's *Principles of Mathematical Analysis* (colloquially "Baby Rudin"). This covers sequences, limits, continuity, differentiation, and integration with full rigor.
+### Module 2: Hardware & Systems Literacy
 
-**Measure Theory and Probability:** After basic real analysis, study measure-theoretic probability. The standard rigorous treatment for ML researchers is:
-- **Probability: Theory and Examples** — Rick Durrett (4th ed., freely available online)
-  - https://services.math.duke.edu/~rtd/PTE/PTE5_011119.pdf
-  - Chapters 1–3: measure spaces, integration, random variables, expectation
-  - Chapter 4: convergence theorems (LLN, CLT with full proofs)
+Even theory-focused researchers must understand hardware constraints — an algorithm with 2× fewer FLOPs that destroys GPU memory locality or introduces `AllToAll` stalls will lose in wall-clock time.
 
-**Key results to understand deeply:**
-- Carathéodory extension theorem (how probability measures are constructed)
-- Lebesgue dominated convergence theorem (when can limits pass through integrals)
-- Radon-Nikodym theorem (defines conditional expectation rigorously; KL divergence requires this)
-- Almost sure vs. in-probability vs. in-mean convergence — and their relationships
+- **Topic Pages:** [ML Systems & Hardware](../topics/ml-systems-and-hardware.md) and [Distributed Training & Inference](../topics/distributed-training-and-inference.md)
+- **Primary Texts (Free):**
+  - *How to Scale Your Model* (JAX Scaling Book): https://jax-ml.github.io/scaling-book/
+  - *The Ultra-Scale Playbook* (Hugging Face): https://huggingface.co/spaces/nanotron/ultrascale-playbook
+- **Key Competencies:**
+  - Compute exact arithmetic intensity and roofline bounds for attention, dense FFNs, and MoEs
+  - Calculate static training memory ($16N$ bytes), KV-cache memory ($2 L n_{\text{kv}} d_h b S B$), and MFU from first principles
+  - Understand FlashAttention online softmax tiling, FP8 blockwise scaling, and when FSDP / TP / PP / CP / EP are communication-bound
 
----
+### Module 3: Post-Training, RLVR & Reasoning
 
-## Module 2: Functional Analysis
+Post-training and verifiable-reward RL are the primary drivers of modern reasoning, coding, and agentic capabilities.
 
-Functional analysis extends linear algebra to infinite-dimensional spaces. Directly relevant to kernel methods, Gaussian processes, and the study of neural networks as function approximators.
+- **Topic Pages:** [Reinforcement Learning](../topics/reinforcement-learning.md) and [Post-Training, RLVR & Agents](../topics/post-training-and-rlvr.md)
+- **Primary Text (Free):** *RLHF Book* (Nathan Lambert): https://rlhfbook.com/
+- **Core Papers:** InstructGPT (2022), DPO (2023), DeepSeekMath / GRPO (2024), DeepSeek-R1 (2025), RLOO (2024), Dr. GRPO (2025), DAPO (2025)
+- **Key Competencies:**
+  - Derive DPO, GRPO, RLOO, and Schulman's unbiased $k_3$ KL estimator from first principles
+  - Explain why PRMs/MCTS struggled to scale relative to RLVR on long serialized CoT
+  - Diagnose RL failure modes: entropy collapse, length/variance bias in GRPO, zero-gradient batches, off-policy staleness, and verifier reward hacking
+  - Design multi-turn agentic RL loops with strict observation-token masking
+- **Build Milestone:** Complete **Capstone 5** (GRPO / RLVR Reasoning Trainer from scratch) in [Capstones](capstones.md).
 
-**Why it matters:**
-- Reproducing Kernel Hilbert Spaces (RKHS) — the mathematical setting for kernel methods and SVMs — are Hilbert spaces
-- Gaussian Processes are distributions over function spaces
-- The Neural Tangent Kernel (NTK) analysis of wide neural networks uses function space reasoning
-- Convergence of iterative algorithms is analyzed in Banach spaces
+### Module 4: Empirical Research Craft & Evaluation Science
 
-**Study:**
-- **Introductory Functional Analysis with Applications** — Erwin Kreyszig
-  - Covers Banach spaces, Hilbert spaces, bounded linear operators, spectral theory
-  - More accessible than Rudin's functional analysis book for a first pass
-- **Kernel Methods in Machine Learning** — Hofmann, Schölkopf, Smola (2008)
-  - https://arxiv.org/abs/math/0701907
-  - Applies functional analysis directly to ML (kernels, RKHS, SVMs, Gaussian processes)
+Good research depends on separating real signal from experimental noise: given a noisy benchmark curve, an unexpected loss spike, or a surprising ablation, know what hypothesis to test next.
 
-**Key concepts:**
-- Banach and Hilbert spaces (complete normed/inner-product spaces)
-- Bounded linear operators and their spectrum
-- Reproducing Kernel Hilbert Space (RKHS): the unique RKHS for a kernel k
-- The Representer Theorem: optimal solution in RKHS lies in the span of training kernel evaluations
-
----
-
-## Module 3: Advanced Optimization Theory
-
-**Why it matters:**
-- Understanding convergence of SGD for non-convex objectives (neural networks)
-- Analyzing variance reduction methods (SVRG, SARAH)
-- Optimal transport (used in Wasserstein GANs and domain adaptation)
-- Proximal methods, splitting algorithms (ADMM), and their convergence
-
-**Do:** MIT 6.253 — Convex Analysis and Optimization (complete)
-- https://ocw.mit.edu/courses/6-253-convex-analysis-and-optimization-spring-2012/
-
-**Reference texts:**
-- **Convex Optimization** — Boyd & Vandenberghe (complete, including Chapters 6–11 on algorithms)
-  - https://web.stanford.edu/~boyd/cvxbook/bv_cvxbook.pdf
-- **Introductory Lectures on Stochastic Optimization** — John Duchi (Stanford lecture notes)
-  - Covers SGD convergence proofs, variance reduction, and adaptive methods with formal analysis
-- **Computational Optimal Transport** — Peyré & Cuturi
-  - https://arxiv.org/abs/1803.00567
-  - Free preprint covering Wasserstein distances, Sinkhorn algorithm, applications in ML
-
-**Key topics:**
-- Subgradient methods and convergence for non-smooth objectives
-- Variance reduction (SVRG, SARAH): achieve O(1/t) convergence without decreasing step sizes
-- Mirror descent: generalization of gradient descent to non-Euclidean geometries
-- Frank-Wolfe (conditional gradient) algorithm for constrained optimization
-- Proximal point algorithm and its connections to implicit gradient methods
-- Optimal transport: Wasserstein distance, dual formulation, regularized OT
+- **Topic Pages:** [Evals, Interpretability & Safety](../topics/evals-interpretability-and-safety.md) and [Statistics](../topics/statistics.md)
+- **Primary Reference (Free):** *Adding Error Bars to Evals* (Evan Miller, 2024): https://arxiv.org/abs/2411.00640
+- **Key Competencies:**
+  - Compute unbiased $\widehat{\text{pass}@k}$ and paired bootstrap / McNemar confidence intervals to separate real gains from benchmark noise
+  - Design **controlled, isoFLOP-matched ablations** (changing one variable at a time while holding compute, data order, and parameter/activation budgets fixed)
+  - Identify confounds: data contamination, style/verbosity bias in LLM judges, mismatched learning rates across baseline vs. new architecture
+  - Practice fast scientific iteration: validate ideas on 10M–300M proxy runs before scaling up
 
 ---
 
-## Module 4: Statistical Learning Theory
+## Module 5: Specialization Tracks (Pick 1–2 Deep Dives)
 
-Learning theory provides the mathematical framework for understanding generalization — when and why models that fit training data also work on new data. Essential for research on robustness, distribution shift, and sample efficiency.
+Go deep into one or two specializations and produce an original public reproduction or ablation (**Capstone 6** in [Capstones](capstones.md)):
 
-**Do:** MIT 18.657 — Mathematics of Machine Learning
-- https://ocw.mit.edu/courses/18-657-mathematics-of-machine-learning-fall-2015/
-
-**Reference texts:**
-- **Understanding Machine Learning: From Theory to Algorithms** — Shalev-Shwartz & Ben-David
-  - https://www.cs.huji.ac.il/~shais/UnderstandingMachineLearning/understanding-machine-learning-draft.pdf
-  - Free draft. Covers PAC learning, VC theory, Rademacher complexity, stability, and more.
-- **High-Dimensional Statistics: A Non-Asymptotic Viewpoint** — Wainwright (2019)
-  - The modern treatment of concentration inequalities and their applications to learning theory. Graduate level. First few chapters are accessible after real analysis.
-- **A PAC-Bayesian Tutorial with A Dropout Bound** — McAllester (2013)
-  - Connects PAC-Bayes bounds to Bayesian approaches and deep learning regularization.
-
-**Key topics:**
-- PAC learning: sample complexity, agnostic PAC, computational complexity
-- VC dimension and its calculation for linear classifiers, neural networks
-- Rademacher complexity: a refined measure of function class richness; tighter bounds than VC theory
-- Generalization bounds via Rademacher complexity and uniform convergence
-- Stability-based generalization bounds: SGD on smooth losses is stable → generalizes
-- PAC-Bayes bounds: randomized classifiers, connection to KL divergence
-- Double descent and benign overfitting: when classical theory breaks down
+| Track | Core Topics & Papers | Key Free Resources |
+|---|---|---|
+| **A. Pretraining, Architectures & Optimizers** | MLA, aux-loss-free MoE, hybrid SSMs (Mamba-2, Gated DeltaNet), Muon/SOAP, synthetic data & data mixing | [Frontier Research](../topics/frontier-research.md), `modded-nanogpt` speedrun repo, DeepSeek-V3 report |
+| **B. Post-Training, Reasoning & Agents** | RLVR at scale, async RL infra, multi-turn coding/computer-use environments, verifier synthesis, test-time compute scaling | [Post-Training & RLVR](../topics/post-training-and-rlvr.md), `veRL` / `OpenRLHF`, DeepSeek-R1 & DAPO papers |
+| **C. Generative, Video & Multimodal** | Score SDEs, Flow Matching / Rectified Flows, DiT / MMDiT, native early-fusion multimodal, 3D video VAEs, discrete audio/image tokenizers | [Generative & Multimodal](../topics/generative-and-multimodal.md), MIT 6.S184 (`diffusion.csail.mit.edu`), Transfusion & SD3 papers |
+| **D. Interpretability & Safety** | Superposition, TopK/JumpReLU SAEs, activation & attribution patching, circuit tracing, scalable oversight, weak-to-strong generalization, red-teaming | [Evals, Interpretability & Safety](../topics/evals-interpretability-and-safety.md), ARENA 3.0 (`arena.education`), `transformer-circuits.pub` |
 
 ---
 
-## Module 5: Advanced Probability and Stochastic Processes
+## Optional Deep-Dive: Theoretical Foundations (For Theory-Track Researchers)
 
-**Why it matters:**
-- Stochastic differential equations (SGD analyzed as SDE, diffusion model theory)
-- Markov chains and mixing times (MCMC convergence)
-- Martingales (online learning, convergence proofs)
-- Random matrix theory (spectral distribution of weight matrices, NTK)
+If you are targeting **ML Theory, Optimization Theory, Statistical Learning Theory, or Generative SDE Theory**, build full proof-writing depth using these **strictly free, open-access graduate resources**:
 
-**Reference texts:**
-- **Stochastic Calculus for Finance II** — Shreve (Chapters 1–4 for SDE background)
-  - Best accessible introduction to continuous-time stochastic processes
-- **Markov Chains and Mixing Times** — Levin, Peres, Wilmer
-  - http://pages.uoregon.edu/dlevin/MARKOV/markovmixing.pdf
-  - Free online. Covers mixing times, spectral gaps, and MCMC analysis.
-- **Introduction to Random Matrices** — Anderson, Guionnet, Zeitouni (select chapters)
-  - Semicircle law, Marchenko-Pastur law. Relevant for understanding the bulk eigenvalue distributions of large weight matrices.
+### T1. Real Analysis & Measure-Theoretic Probability
+- **Basic Analysis I & II** — Jiří Lebl (free open textbook): https://www.jirka.org/ra/
+- **Probability: Theory and Examples (5th ed.)** — Rick Durrett (free official PDF): https://services.math.duke.edu/~rtd/PTE/PTE5_011119.pdf
+- **Master:** metric completeness, Lebesgue dominated convergence, Radon-Nikodym theorem (rigorous conditional expectation & KL divergence), modes of convergence, martingales.
 
----
+### T2. Functional Analysis & Kernel / NTK Theory
+- **Measure, Integration & Real Analysis** (including Hilbert/Banach spaces) — Sheldon Axler (free open access via Springer): https://measure.axler.net/
+- **Kernel Methods in Machine Learning** — Hofmann, Schölkopf, Smola (2008): https://arxiv.org/abs/math/0701907
+- **Master:** Banach/Hilbert spaces, bounded operators, RKHS, Representer Theorem, NTK vs. feature-learning ($\mu$P) limits.
 
-## Module 6: Information-Theoretic Foundations
+### T3. Statistical Learning Theory & High-Dimensional Probability
+- **MIT 18.657 — Mathematics of Machine Learning**: https://ocw.mit.edu/courses/18-657-mathematics-of-machine-learning-fall-2015/
+- **Understanding Machine Learning: From Theory to Algorithms** — Shalev-Shwartz & Ben-David (free PDF): https://www.cs.huji.ac.il/~shais/UnderstandingMachineLearning/understanding-machine-learning-draft.pdf
+- **High-Dimensional Probability** — Roman Vershynin (free official PDF): https://www.math.uci.edu/~rvershyn/papers/HDP-book/HDP-book.pdf
+- **Master:** sub-Gaussian/sub-exponential concentration, Rademacher complexity, PAC-Bayes bounds, double descent, benign overfitting.
 
-Go beyond the practitioner's information theory to the deeper results.
+### T4. Advanced Optimization & Optimal Transport
+- **MIT 6.253 — Convex Analysis and Optimization**: https://ocw.mit.edu/courses/6-253-convex-analysis-and-optimization-spring-2012/
+- **Convex Optimization** — Boyd & Vandenberghe (complete, free PDF): https://web.stanford.edu/~boyd/cvxbook/bv_cvxbook.pdf
+- **Introductory Lectures on Stochastic Optimization** — John Duchi (free Stanford notes): https://stanford.edu/~jduchi/PCMIConvex/Duchi16.pdf
+- **Computational Optimal Transport** — Peyré & Cuturi (free preprint): https://arxiv.org/abs/1803.00567
+- **Master:** mirror descent, non-convex SGD stationary-point bounds, variance reduction (SVRG), Wasserstein distances & Sinkhorn OT.
 
-**Do:** MIT 6.441 — Information Theory (complete)
-- https://ocw.mit.edu/courses/6-441-information-theory-spring-2016/
-
-**Reference text:**
-- **Elements of Information Theory (2nd ed.)** — Cover & Thomas
-  - The definitive graduate text. Work through Chapters 1–12.
-- **Polyanskiy & Wu lecture notes** — Modern information theory with finite blocklength
-  - Available via the MIT 6.441 course page
-
-**Key topics beyond practitioner level:**
-- Rate-distortion theory: optimal compression with bounded distortion
-- Channel capacity with feedback and coding theorems
-- Method of types and large deviations
-- Fisher information and the Cramér-Rao bound (prove them)
-- Connections between information theory and statistical mechanics
-- Mutual information estimation from samples (neural estimation, MINE)
-
----
-
-## Module 7: Differential Geometry (for Modern Deep Learning)
-
-Differential geometry studies smooth manifolds — curved spaces that look like Euclidean space locally. Increasingly relevant as the manifold hypothesis (data lies near a low-dimensional manifold in high-dimensional space) is formalized, and as geometric deep learning (graph networks, equivariant networks) grows in importance.
-
-**Why it matters:**
-- The parameter space of a neural network is a Riemannian manifold (via the Fisher metric)
-- The natural gradient is a Riemannian gradient
-- Geometric deep learning: designing networks that respect the symmetries of the data (groups, manifolds)
-- Normalizing flows and diffeomorphisms
-
-**Reference texts:**
-- **Introduction to Smooth Manifolds** — John Lee (Springer GTM)
-  - The standard graduate text. Chapters 1–8 cover the necessary background.
-- **Geometric Deep Learning: Grids, Groups, Graphs, Geodesics, and Gauges** — Bronstein et al.
-  - https://arxiv.org/abs/2104.13478
-  - Free preprint. The theoretical framework for equivariant neural networks.
-- **Information Geometry and Its Applications** — Amari (Springer)
-  - The Fisher information metric, exponential families, and natural gradient from the differential geometry perspective.
+### T5. Stochastic Processes, Information Theory & Geometric Deep Learning
+- **Markov Chains and Mixing Times** — Levin, Peres, Wilmer (free PDF): https://pages.uoregon.edu/dlevin/MARKOV/markovmixing.pdf
+- **MIT 6.441 — Information Theory** + **Information Theory: From Coding to Learning** — Polyanskiy & Wu (free PDF): https://people.lids.mit.edu/yp/homepage/data/itbook-export.pdf
+- **Geometric Deep Learning: Grids, Groups, Graphs, Geodesics, and Gauges** — Bronstein et al. (free preprint): https://arxiv.org/abs/2104.13478
+- **Master:** Itô SDEs (for score-based diffusion), Markov mixing & spectral gaps, $f$-divergences & rate-distortion theory, group equivariance & natural gradients.
 
 ---
 
 ## Recommended Study Order
 
-The modules above have dependencies. A sensible order:
-
-1. **Real Analysis** (prerequisite for everything)
-2. **Measure Theory and Probability** (requires real analysis)
-3. **Advanced Optimization Theory** (requires calculus, convex analysis from practitioner path)
-4. **Functional Analysis** (requires real analysis; enables kernel methods)
-5. **Statistical Learning Theory** (requires probability, functional analysis)
-6. **Advanced Probability / Stochastic Processes** (requires measure theory)
-7. **Advanced Information Theory** (requires probability, real analysis)
-8. **Differential Geometry** (requires real analysis; can be done in parallel with 4–7)
-9. **[State-of-the-Art & Frontier Research](../topics/frontier-research.md)** (The capstone: understanding the modern physics, memory limits, and algorithmic constraints of production LLMs, including TurboQuant and MoE).
+1. **Module 1 (Scaling Laws & $\mu$P)** + **Capstone 3** (4–6 weeks)
+2. **Module 2 (Hardware & Systems Literacy)** + **Capstone 2 or 4** (4–6 weeks)
+3. **Module 3 (Post-Training & RLVR)** + **Capstone 5** (4–6 weeks)
+4. **Module 4 (Empirical Craft & Evals)** (continuous across all experiments)
+5. **Module 5 (Specialization Deep Dive)** + **Capstone 6 (Public Reproduction & Novel Ablation)** (8–12 weeks)
+6. **Optional Theoretical Foundations (T1–T5)** — pull in selectively based on your specialization (e.g., T5 SDEs for Generative/Flow Matching, T3 Concentration for Evals/Theory, T4 Optimization for Pretraining Optimizers).
 
 ---
 
-## On Reading Papers
+## How to Read Papers Effectively
 
-At this point, you should be reading papers, not just textbooks. When you read a theoretical ML paper:
-- Identify the main theorem. Can you understand the statement precisely?
-- Read the proof sketch. Does the argument make sense at a high level?
-- Try to reconstruct the key steps before looking at the proof.
-- Look up any concepts you don't know. Never skip a definition.
-
-**arXiv categories for ML theory:** cs.LG (machine learning), stat.ML (statistics and ML), math.OC (optimization), math.ST (statistics theory), math.PR (probability).
-
-The mathematical maturity built in this path makes the difference between reading a paper for its conclusions and reading it for its technique — the latter is what makes you able to do research.
+Do not read papers passively from abstract to conclusion:
+1. **Before reading the method:** read the problem statement and design your own solution first. Compare where the authors' idea differs from yours.
+2. **Audit the ablations & compute matching:** are baselines tuned with equal FLOPs, data, and learning-rate sweeps? Does the gain survive at larger scale?
+3. **Reconstruct the core math & implement a minimal version:** if you cannot code a 50-line toy test of the paper's key claim (e.g., GRPO length bias, $\mu$P transfer, FlashAttention online softmax), you do not truly own the idea yet.
+4. **Track primary venues & feeds:** arXiv `cs.LG`, `cs.CL`, `cs.AI`, `cs.DC` (for ML systems), plus major model technical reports and open-source training recipes (`modded-nanogpt`, `TorchTitan`, `veRL`, `vLLM`, `SGLang`).

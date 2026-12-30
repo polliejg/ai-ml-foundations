@@ -153,11 +153,11 @@ $$2 \cdot \text{JS}(p_{\text{data}} \| p_G) - \log 4$$
 
 ### Mutual Information in Representation Learning
 
-**Contrastive learning (SimCLR, MoCo):** the InfoNCE loss is a lower bound on mutual information between different views of the same sample:
+**Contrastive learning (SimCLR, MoCo, CLIP):** the InfoNCE loss provides a lower bound on mutual information between positive pairs ($z, z^+$) given $n$ candidates (1 positive and $n - 1$ negatives):
 
-$$L_{\text{InfoNCE}} = -\mathbb{E}\!\left[\log\frac{e^{f(x)^\top f(x^+)/\tau}}{\sum_j e^{f(x)^\top f(x_j)/\tau}}\right] \leq -I(z; z^+) + \log n$$
+$$L_{\text{InfoNCE}} = -\mathbb{E}\!\left[\log\frac{e^{f(x)^\top f(x^+)/\tau}}{\sum_{j=1}^n e^{f(x)^\top f(x_j)/\tau}}\right] \geq \log n - I(z; z^+) \iff I(z; z^+) \geq \log n - L_{\text{InfoNCE}}$$
 
-Maximizing this loss maximizes $I(z; z^+)$, the mutual information between representations of two augmented views.
+Minimizing $L_{\text{InfoNCE}}$ maximizes this lower bound on $I(z; z^+)$, pulling representations of positive views together while pushing negatives apart.
 
 **Information Bottleneck:** a good representation $Z$ of input $X$ for predicting $Y$ should:
 
@@ -196,8 +196,9 @@ Rigorous graduate treatment covering all foundational topics with modern extensi
 Excellent free reference covering connections to ML and Bayesian inference.
 - Free PDF: http://www.inference.org.uk/mackay/itila/book.html
 
-**Elements of Information Theory (2nd ed.)** — Cover & Thomas
-The definitive graduate text. Not free, but widely available in libraries.
+**Information Theory: From Coding to Learning** — Yury Polyanskiy & Yihong Wu
+Modern graduate textbook (the text used for MIT 6.441), covering f-divergences, finite-blocklength theory, and statistical estimation.
+- Free official PDF: https://people.lids.mit.edu/yp/homepage/data/itbook-export.pdf
 
 ### Key Topics to Master (in order)
 

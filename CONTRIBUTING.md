@@ -43,19 +43,18 @@ This guide aims to be the best open-source mathematics resource for AI/ML. Contr
 1. Open an issue describing the proposed addition or correction before submitting a pull request
 2. For content additions, include a draft in the issue for discussion
 3. Pull requests should be focused — one addition or fix per PR
-4. All mathematical notation should use the conventions already established in the guide (Unicode symbols, code blocks for multi-line equations)
+4. All mathematical notation should use the LaTeX conventions established across the topic pages (`$...$` inline, `$$...$$` for display equations)
 
 ---
 
 ## Notation Conventions
 
-This guide uses:
-- **Code blocks** for standalone equations: `A = UΣVᵀ`
-- **Unicode math** inline: ∇f, ∈, ⊆, ≤, ≥, ≠, ∞, ≈, →, ∑, ∫, ∂, ⊤, ⊥
-- **Superscript/subscript** via Unicode where readable: xᵢ, Σₖ, ℝⁿˣᵐ, θ*
-- Matrix dimensions noted as: A ∈ ℝᵐˣⁿ
-- Distributions noted as: X ~ N(μ, σ²)
-- Argmin/argmax: argmin_θ f(θ)
+This guide uses standard GitHub-Flavored Markdown LaTeX math:
+- **Display equations:** `$$A = U \Sigma V^\top$$`
+- **Inline math:** `$\nabla f(x)$`, `$A \in \mathbb{R}^{m \times n}$`, `$X \sim \mathcal{N}(\mu, \sigma^2)$`
+- **Argmin/argmax:** `$\arg\min_\theta f(\theta)$`
+- **Mermaid diagrams:** avoid raw `$...$` LaTeX inside Mermaid node/edge labels (use plain Unicode like `aₜ`, `W_g`, `θ` so diagrams render reliably on GitHub)
+- **Glossary & concise lists:** inline Unicode (`ℝⁿˣᵐ`, `∇f`, `θ*`) is acceptable where it keeps prose lightweight, provided notation stays unambiguous.
 
 ---
 

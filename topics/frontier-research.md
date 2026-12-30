@@ -2,7 +2,14 @@
 
 ## Overview
 
-The frontier of AI has moved from unconstrained scaling of dense transformers to a set of more targeted challenges: overcoming physical hardware limits, aligning models reliably with human intent, and extending reasoning capability beyond what training compute alone can purchase. This file covers the mathematical foundations of the techniques that define state-of-the-art systems in 2025–2026. It assumes familiarity with all preceding topics — particularly [transformers](deep-learning.md), [RLHF](reinforcement-learning.md), [information theory](information-theory.md), and [optimization](optimization.md).
+The frontier of AI has moved from naive scaling of dense transformers to a co-designed stack of **architectural efficiency**, **hardware-aware systems**, **scaling-law engineering**, and **verifiable-reward post-training**. This page serves as a high-level synthesis of frontier model architectures, compression, and inference efficiency. For deep mathematical and systems treatments of each pillar, follow the dedicated frontier pages:
+
+- [ML Systems & Hardware](ml-systems-and-hardware.md) — GPU roofline math, CUDA/Triton kernels, FlashAttention internals, FP8/FP4 numerics
+- [Distributed Training & Inference](distributed-training-and-inference.md) — 5D parallelism, FSDP/ZeRO, TP/PP/CP/EP, PagedAttention, disaggregated serving
+- [Scaling & Training Dynamics](scaling-and-training-dynamics.md) — Chinchilla & inference-optimal scaling, $\mu$P, stability engineering, data curation
+- [Post-Training, RLVR & Agents](post-training-and-rlvr.md) — SFT, DPO, GRPO/RLVR, long-CoT reasoning, multi-turn agentic RL
+- [Generative & Multimodal Models](generative-and-multimodal.md) — Flow Matching, DiT, native multimodal & VLM architectures
+- [Evals, Interpretability & Safety](evals-interpretability-and-safety.md) — Pass@k, statistical eval design, SAEs, superposition, alignment & red-teaming
 
 ---
 
@@ -32,7 +39,7 @@ $$F(x) = \sum_{i \in \text{Top-}k(g(x))} g_i(x)\, E_i(x), \qquad g(x) = \text{so
 
 ```mermaid
 graph TD
-    Input["Input Token x"] --> Router["Routing Gate g(x) = softmax(Wₘx)"]
+    Input["Input Token x"] --> Router["Routing Gate g(x) = softmax(W_g x)"]
     Router -.->|"g₁ ≈ 0.0"| E1["Expert 1 (Inactive)"]
     Router -->|"g₂ = 0.8"| E2["Expert 2 E₂(x)"]
     Router -.->|"g₃ ≈ 0.0"| E3["Expert 3 (Inactive)"]
@@ -41,13 +48,20 @@ graph TD
     E4 --> Output
 ```
 
-This **decouples parameter count from active compute (FLOPs)**: a 100B-parameter MoE model activating 12B parameters per token has the inference cost of a 12B dense model while retaining the knowledge capacity of the full 100B. Switch Transformer, Mixtral 8×7B, and GPT-4 (reported) use this architecture.
+This **decouples parameter count from active compute (FLOPs)**: a 671B-parameter MoE activating 37B parameters per token (DeepSeek-V3) has the FLOP cost of a 37B dense model while retaining the capacity of 671B parameters.
 
-**Expert collapse** is the central training instability: the router quickly learns to always prefer a small subset of experts, leaving others undertrained. The standard remedy is an **auxiliary load-balancing loss**:
+**Expert collapse** is the central training instability: the router quickly learns to prefer a small subset of experts, leaving others undertrained and creating severe GPU load imbalance across expert-parallel ranks.
 
-$$L_{\text{aux}} = \alpha \sum_{i=1}^N f_i \cdot P_i$$
+**Classical remedy — Auxiliary load-balancing loss:**
 
-where $f_i$ is the fraction of tokens routed to expert $i$ (computed over a batch) and $P_i = \frac{1}{T}\sum_t g_i(x_t)$ is the mean routing probability. Minimizing $\sum_i f_i P_i$ encourages uniform routing without hard constraints.
+$$L_{\text{aux}} = \alpha N \sum_{i=1}^N f_i \cdot P_i$$
+
+where $f_i$ is the fraction of tokens routed to expert $i$ in the batch and $P_i = \frac{1}{T}\sum_t g_i(x_t)$ is the mean routing probability. Minimizing $\sum_i f_i P_i$ encourages uniform routing.
+
+**Modern Frontier MoE Design (DeepSeek-V3 / Qwen3 / Mixtral evolution):**
+- **Fine-grained & shared experts:** split FFNs into many smaller experts (e.g., 256 routed experts, top-8 active) plus 1–2 always-active **shared experts** that capture common knowledge so routed experts can specialize cleanly.
+- **Auxiliary-loss-free load balancing:** large $\alpha$ in $L_{\text{aux}}$ degrades language modeling loss by fighting the primary gradient. DeepSeek-V3 instead adds a dynamic per-expert bias $b_i$ *only during top-$k$ selection* ($s'_i = g_i(x) + b_i$), nudging $b_i$ down for overloaded experts and up for underloaded experts without adding an interfering gradient term.
+- **Dropless MoE (MegaBlocks):** replaces fixed expert capacity factors (which drop tokens when experts overflow) with block-sparse matrix multiplication so zero tokens are dropped.
 
 ---
 
@@ -61,9 +75,15 @@ $$W_Q = \text{round}\!\left(\frac{W}{S} + Z\right), \qquad W \approx S(W_Q - Z)$
 
 Matrix multiplies use low-precision weights, reducing memory bandwidth (the primary bottleneck during decoding). **GPTQ** (Frantar et al., 2022) extends this with a second-order update: after quantizing each weight, it compensates remaining weights using the inverse Hessian of the block's output error, achieving near-lossless 4-bit quantization of 175B+ models.
 
-**AWQ** (Lin et al., 2023) observes that activation magnitudes are highly non-uniform — a small fraction of weights are "salient" (their inputs have large activation magnitude). AWQ searches for per-channel scale factors that protect these weights before rounding:
+**AWQ** (Lin et al., 2023) observes that activation magnitudes are highly non-uniform — a small fraction (~1%) of weight channels are "salient" because their corresponding input activations $X$ have large magnitude. AWQ searches for per-channel scale factors $s$ that protect salient weights before quantization by minimizing output activation error:
 
-$$\min_s \left\|Q(W \cdot \text{diag}(s))\cdot \text{diag}(s)^{-1} - W\right\|_F$$
+$$\min_s \left\|Q(W \cdot \text{diag}(s))\cdot \left(\text{diag}(s)^{-1} X\right) - W X\right\|_F$$
+
+Because $\text{diag}(s)^{-1}$ can be fused into the preceding RMSNorm/LayerNorm weights, AWQ adds zero runtime overhead.
+
+### Low-Precision Native Training (FP8 & FP4)
+
+Beyond post-training quantization, frontier models are increasingly **trained natively in FP8** (e.g., DeepSeek-V3) and researched in NVFP4/MXFP4. Fine-grained blockwise/tilewise scaling (e.g., $1\times 128$ activation tiles and $128\times 128$ weight blocks) isolates activation outliers while accumulating matmuls in FP32 to match BF16 loss curves at nearly 2× Tensor Core throughput. See [ML Systems & Hardware](ml-systems-and-hardware.md).
 
 ### Extreme Sub-2-Bit Quantization (BitNet / 1.58-bit)
 
@@ -73,11 +93,11 @@ $$Y = WX \implies Y_{ij} = \sum_{k:\, W_{ik}=1} X_{kj} - \sum_{k:\, W_{ik}=-1} X
 
 All operations reduce to addition and subtraction, drastically cutting energy consumption and enabling efficient hardware implementations without FP16 multiply units.
 
-### TurboQuant: KV Cache Compression
+### KV Cache Compression & Vector Quantization (e.g., TurboQuant)
 
-In autoregressive decoding, the **KV cache** — storing all past tokens' key ($K$) and value ($V$) vectors — grows $O(n)$ with sequence length, creating severe memory bandwidth bottlenecks at long context.
+In autoregressive decoding, the **KV cache** — storing all past tokens' key ($K$) and value ($V$) vectors — grows $O(n)$ with sequence length, creating severe HBM capacity and bandwidth bottlenecks at long context.
 
-**TurboQuant** (DeepMind, 2025) safely compresses the 16-bit KV cache to 3-bit without calibration data via a two-stage pipeline:
+One active line of research compresses the KV cache via randomized rotations and residual quantization — for example, **TurboQuant** (Zandieh et al., 2025), which compresses 16-bit KV caches to ~3 bits without calibration data via a two-stage pipeline:
 
 ```mermaid
 graph LR
@@ -87,17 +107,10 @@ graph LR
     QJL --> Out["Compressed KV Cache"]
 ```
 
-1. **PolarQuant:** apply a random orthogonal rotation matrix $R$ to the hidden activation vectors:
+1. **Random Orthogonal Rotation (PolarQuant / Hadamard transforms):** applying an orthogonal matrix $R$ ($\tilde{X} = RX$) spreads large outlier activation spikes uniformly across all dimensions, suppressing quantization clipping errors (the same mathematical principle behind QuaRot and SpinQuant).
+2. **QJL (Quantized Johnson-Lindenstrauss):** a 1-bit unbiased residual inner-product estimator applied to the quantization error so attention logits remain statistically unbiased.
 
-   $$\tilde{X} = RX$$
-
-   Outlier features (large activation spikes concentrated in a small number of dimensions) are spread uniformly across all dimensions by the rotation, suppressing the peak values that cause quantization clipping errors.
-
-2. **QJL (Quantized Johnson-Lindenstrauss):** a 1-bit residual error-correction transform applied during the attention dot product:
-
-   $$\text{score}(q, k) \approx q^\top k_Q + \varepsilon_{\text{res}}$$
-
-   This preserves the softmax probability distribution to be statistically equivalent to full-precision attention, achieving 8x faster inference on H100 GPUs with up to a 6x memory footprint reduction.
+Architectural KV compression (GQA, MLA, sliding-window / hybrid attention) and quantization are complementary and often combined in production serving engines.
 
 ---
 
@@ -121,14 +134,24 @@ $$\text{KV cache size} = \frac{g}{h} \times \text{MHA cache size}$$
 
 GQA achieves near-MHA quality at near-MQA memory cost. Used in Llama 2/3, Mistral, Gemma.
 
+### Multi-Head Latent Attention (MLA) & Hybrid Attention / SSMs
+
+**Multi-Head Latent Attention (MLA)** (DeepSeek-V2/V3): instead of caching separate full-rank $K$ and $V$ tensors per head, project the hidden state $h_t$ down into a single shared low-rank **latent vector** $c_t^{KV} = W^{DKV} h_t \in \mathbb{R}^{d_c}$ ($d_c \ll h \cdot d_h$) and cache *only* $c_t^{KV}$. During decoding, the up-projection matrices $W^{UK}, W^{UV}$ can be **algebraically absorbed** into $W^Q$ and $W^O$ so keys/values are never materialized at full size — shrinking the KV cache by >90% while *exceeding* GQA quality.
+
+**Hybrid Attention + State Space Models (SSMs) & Sliding Window Attention:** full global attention is only strictly necessary in a subset of layers. Modern long-context models mix:
+- **Alternating Local Sliding-Window & Global Attention** (e.g., Gemma 2/3, Mistral): caps KV cache growth in local layers to window size $W$.
+- **Linear Attention / Structured State Space Models** (Mamba-2, Gated DeltaNet, Jamba, MiniMax): maintain a fixed-size recurrent state $S_t \in \mathbb{R}^{d_k \times d_v}$ with $O(1)$ memory per token, interleaved with periodic full-attention layers for exact needle-in-a-haystack retrieval.
+
 ### Speculative Decoding
 
-Autoregressive decoding generates one token per forward pass — memory-bandwidth bound at small batch sizes. **Speculative decoding** uses a small draft model $M_q$ to generate $\gamma$ candidate tokens cheaply, then verifies all $\gamma$ tokens in a single forward pass of the large target model $M_p$:
+Autoregressive decoding generates one token per forward pass — memory-bandwidth bound at small batch sizes. **Speculative decoding** uses a small draft model $M_q$ (or multi-token prediction heads / Medusa / EAGLE) to generate $\gamma$ candidate tokens cheaply, then verifies all $\gamma$ tokens in a single parallel forward pass of the large target model $M_p$:
 
 - Accept token $x_i$ if $q(x_i) \leq p(x_i)$ (always accept)
-- If $q(x_i) > p(x_i)$, accept with probability $p(x_i)/q(x_i)$, reject otherwise
+- If $q(x_i) > p(x_i)$, accept with probability $p(x_i)/q(x_i)$; upon first rejection, resample from the normalized residual distribution $\text{norm}(\max(0, p(x) - q(x)))$
 
-The acceptance criterion guarantees the output distribution is **identical** to sampling from $M_p$ alone. Expected speedup is $\mathbb{E}[\text{accepted tokens}] / 1$, which is $\gamma \cdot \alpha / (1 - \alpha^\gamma)^{-1}$ approximately, where $\alpha$ is the token-level acceptance rate.
+The acceptance criterion guarantees the output distribution is **mathematically identical** to sampling from $M_p$ alone. For average token acceptance rate $\alpha$ and draft-to-target latency ratio $c = T_{\text{draft}}/T_{\text{target}}$, the expected number of tokens generated per step (including the bonus token) and expected wall-clock speedup (Leviathan et al., 2023) are:
+
+$$\mathbb{E}[\text{tokens per step}] = \frac{1 - \alpha^{\gamma + 1}}{1 - \alpha}, \qquad \text{Speedup} = \frac{1 - \alpha^{\gamma + 1}}{(1 - \alpha)(\gamma c + 1)}$$
 
 ---
 
@@ -159,27 +182,23 @@ $$L_{\text{DPO}}(\pi_\theta) = -\mathbb{E}_{(x,\, y_w,\, y_l)}\!\left[\log\sigma
 
 DPO trains the policy directly on preference pairs — no separate reward model, no PPO, no value function. Requires only two forward passes (policy and reference) per training step. DPO has become the dominant alignment method for open-source models.
 
-### Weight Tying and Parameter Sharing
+### Architectural Parameter Sharing vs. Hybrid Layer Patterns
 
-Beyond reducing parameters via quantization, modern efficient architectures (e.g., Gemma 2) share weights across layers. Instead of $L$ independent weight matrices $\{W_1, \ldots, W_L\}$, alternating layers share the same parameters:
-
-$$W_{l} \equiv W_{l+2} \quad (\text{every other layer shares})$$
-
-This acts as a regularizer, forcing the model to learn representations that can be refined iteratively under the same linear map — analogous to the implicit recurrence of deep equilibrium models. It allows deep architectures with significantly reduced memory footprint.
+Two distinct memory-saving architectural techniques are often conflated:
+- **Cross-layer parameter sharing** (ALBERT, MobileLLM, Universal Transformers): reuses weight matrices across depth ($W_l \equiv W_{l'}$), acting as an implicit recurrence that lowers parameter count at fixed FLOPs.
+- **Input/output embedding tying & alternating attention** (e.g., Gemma 2): ties token input and output unembedding weights (saving $V \times d$ parameters) and alternates **local sliding-window attention** with **global attention** every other layer to cut KV-cache memory in half without sharing layer weights.
 
 ---
 
-## Inference-Time Compute
+## Reasoning & Inference-Time Compute
 
-### Process Reward Models (PRMs)
+### RLVR (Long-CoT Reasoning) vs. Process Reward Models (PRMs)
 
-Classical **outcome reward models** (ORMs) score only the final answer. For multi-step reasoning (math, code, logic), this provides a sparse signal — the model cannot learn which reasoning steps were good or bad.
+There are two primary paradigms for scaling **test-time compute**:
 
-**Process Reward Models** (PRMs) assign a dense reward $r_i$ to each intermediate reasoning step $s_i$:
+1. **Internalized Reasoning via RLVR (dominant paradigm in o1/o3, DeepSeek-R1, Gemini Thinking):** rather than relying on an external step-level scorer and tree search, the model is trained with online reinforcement learning (e.g., **GRPO**) using **verifiable outcome rewards** (math answer match, unit test pass). DeepSeek-R1 explicitly demonstrated that PRMs and MCTS are difficult to scale cleanly due to step-definition ambiguity, reward hacking, and search overhead — whereas RLVR naturally elicits emergent long-horizon chain-of-thought behaviors (self-verification, backtracking, hypothesis testing) inside a single serialized generation stream. See [Post-Training, RLVR & Agents](post-training-and-rlvr.md) for the full GRPO derivation and dynamics.
 
-$$R_{\text{total}} = \sum_{i=1}^T \gamma^{T-i}\, r(s_i)$$
-
-During inference, a search algorithm (best-of-N, beam search, or MCTS) explores the reasoning tree and prunes branches with low PRM scores:
+2. **External Verification & Search (Best-of-N, PRMs, Verifier-Guided Search):** classical **outcome reward models** (ORMs) score only the final answer, whereas **Process Reward Models** (PRMs) score each intermediate step $s_i$ to prune bad branches during beam search or MCTS:
 
 ```mermaid
 graph TD
@@ -193,15 +212,13 @@ graph TD
     style S2A stroke:#cc0000,stroke-width:2px
 ```
 
-The longer the model is allowed to search at inference time, the higher the probability of reaching a correct solution — **test-time compute scaling**. This is the mechanism underlying OpenAI o1/o3 and DeepSeek-R1.
+### Best-of-N and Parallel Test-Time Compute
 
-### Best-of-N and Compute-Optimal Inference
-
-For a generator with accuracy $p$ per sample and an independent verifier, sampling $N$ times and taking the best-scored response gives accuracy:
+For a generator with per-sample solve rate $p$ and an oracle verifier, sampling $N$ independent trajectories gives:
 
 $$P(\text{at least one correct}) = 1 - (1-p)^N$$
 
-This grows rapidly with $N$ for moderate $p$. The key insight: **at inference time, compute can substitute for model capability** — a smaller, cheaper model sampled many times with a strong verifier can match a much larger model sampled once.
+In frontier systems, **sequential test-time compute** (longer RL-trained CoT) and **parallel test-time compute** (Best-of-N, majority voting, verifier-guided selection) are combined depending on latency constraints and task verifiability.
 
 ---
 
@@ -213,25 +230,27 @@ This grows rapidly with $N$ for moderate $p$. The key insight: **at inference ti
 - Chinchilla — Hoffmann et al., 2022: https://arxiv.org/abs/2203.15556
 - Scaling Laws for Neural Language Models — Kaplan et al., 2020: https://arxiv.org/abs/2001.08361
 
-**Mixture of Experts**
+**Mixture of Experts & Frontier Architectures**
 - Switch Transformer — Fedus et al., 2021: https://arxiv.org/abs/2101.03961
 - Mixtral of Experts — Jiang et al., 2024: https://arxiv.org/abs/2401.04088
+- DeepSeek-V3 Technical Report (MLA, Aux-Loss-Free MoE, FP8) — DeepSeek-AI, 2024: https://arxiv.org/abs/2412.19437
+- Mamba-2 (Transformers are SSMs) — Dao & Gu, 2024: https://arxiv.org/abs/2405.21060
 
-**Quantization**
+**Quantization & KV Cache Compression**
 - GPTQ — Frantar et al., 2022: https://arxiv.org/abs/2210.17323
 - AWQ — Lin et al., 2023: https://arxiv.org/abs/2306.00978
 - BitNet b1.58 — Ma et al., 2024: https://arxiv.org/abs/2402.17764
+- TurboQuant — Zandieh et al., 2025: https://arxiv.org/abs/2504.19874
 
-**Efficient Attention**
+**Efficient Attention & Decoding**
 - FlashAttention — Dao et al., 2022: https://arxiv.org/abs/2205.14135
 - GQA — Ainslie et al., 2023: https://arxiv.org/abs/2305.13245
 - Speculative Decoding — Leviathan et al., 2023: https://arxiv.org/abs/2211.17192
 
-**Alignment**
+**Alignment & Reasoning**
+- RLHF (InstructGPT) — Ouyang et al., 2022: https://arxiv.org/abs/2203.02155
 - DPO — Rafailov et al., 2023: https://arxiv.org/abs/2305.18290
-- RLHF — Ouyang et al. (InstructGPT), 2022: https://arxiv.org/abs/2203.02155
-
-**Inference-Time Compute**
+- DeepSeek-R1 (RLVR / GRPO) — DeepSeek-AI, 2025: https://arxiv.org/abs/2501.12948
 - Let's Verify Step by Step (PRMs) — Lightman et al., 2023: https://arxiv.org/abs/2305.20050
 - Scaling LLM Test-Time Compute — Snell et al., 2024: https://arxiv.org/abs/2408.03314
 
@@ -240,15 +259,11 @@ This grows rapidly with $N$ for moderate $p$. The key insight: **at inference ti
 
 ### Key Topics to Master (in order)
 
-1. Chinchilla scaling laws — compute-optimal $N$ and $D$, the data wall
-2. Mixture of Experts — top-k routing, expert collapse, load-balancing loss
-3. Post-training quantization — PTQ, GPTQ second-order correction, AWQ scale search
-4. BitNet — ternary weights, elimination of floating-point multiply
-5. TurboQuant — PolarQuant rotation, QJL residual correction, KV cache compression
-6. FlashAttention — tiling for $O(n)$ memory, exact (not approximate) attention
-7. GQA and MQA — KV cache reduction, quality-speed tradeoff
-8. Speculative decoding — draft-then-verify, guaranteed output distribution
-9. DPO — closed-form optimal policy derivation, why it eliminates the reward model
-10. Process Reward Models — step-level dense rewards, test-time search
-11. Test-time compute scaling — best-of-N, MCTS, the compute-accuracy tradeoff
-12. Model collapse — distribution tail collapse, formal verifier grounding
+1. Chinchilla & inference-optimal scaling laws — compute-optimal $N$ and $D$, the data wall
+2. Modern Mixture of Experts — top-$k$ routing, fine-grained/shared experts, aux-loss-free balancing, dropless MoE
+3. Post-training quantization & native FP8 — PTQ, GPTQ Hessian compensation, AWQ activation-aware scaling, FP8 block scaling
+4. Efficient attention & KV compression — FlashAttention tiling, GQA, MLA low-rank latent cache, hybrid SSMs, KV quantization (e.g., TurboQuant)
+5. Speculative decoding — draft-then-verify acceptance math, exact distribution guarantee, speedup formula
+6. Alignment & RLVR — RLHF/PPO, DPO closed-form derivation, GRPO and long-CoT reasoning via verifiable rewards
+7. Test-time compute scaling — sequential CoT scaling vs. parallel Best-of-N / PRM search
+8. Synthetic data & model collapse — distribution tail collapse, formal verifier grounding

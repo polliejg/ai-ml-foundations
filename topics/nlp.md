@@ -74,7 +74,7 @@ Modern LLMs use **subword tokens** rather than words or characters.
 3. Merge the most frequent pair into a new token
 4. Repeat until vocabulary reaches target size
 
-BPE produces a vocabulary where common words are single tokens and rare words are split into meaningful subword pieces. GPT-4 uses ~100K BPE tokens.
+BPE produces a vocabulary where common words are single tokens and rare words are split into meaningful subword pieces. Modern frontier LLMs use **byte-level BPE** (no out-of-vocabulary `<UNK>` tokens) with vocabulary sizes of 100K–256K (e.g., Llama 3 uses 128K, Gemma uses 256K). Larger vocabularies improve compression (fewer tokens per document, reducing inference latency and extending effective context) at the cost of larger embedding/unembedding matrices and slower softmax computation. Regex pre-tokenization (e.g., splitting digits individually or into 3-digit groups) significantly affects arithmetic and code performance.
 
 ### Self-Attention (Mathematical Details)
 
@@ -165,6 +165,11 @@ Rather than relying solely on parametric memory (model weights), RAG retrieves r
 
 ### Primary Courses
 
+**Stanford CS336 — Language Modeling from Scratch**
+An open graduate course covering tokenizers, modern Transformers, Triton kernels, distributed training, scaling laws, pretraining data pipelines, and RL post-training from scratch.
+- https://stanford-cs336.github.io/
+- Level: Graduate | Full lectures, notes, and assignments free
+
 **Stanford CS224N — NLP with Deep Learning**
 The definitive academic course on modern NLP. Full lecture videos, slides, and assignments free.
 - https://web.stanford.edu/class/cs224n/
@@ -208,3 +213,4 @@ Outstanding visual walkthrough of the transformer architecture.
 11. Fine-tuning — full fine-tuning, LoRA low-rank adaptation
 12. In-context learning — few-shot prompting, chain-of-thought reasoning
 13. RAG — dense retrieval, conditioning on retrieved documents
+14. Next steps for frontier LLMs — see [Scaling & Training Dynamics](scaling-and-training-dynamics.md), [Post-Training, RLVR & Agents](post-training-and-rlvr.md), and [Distributed Training & Inference](distributed-training-and-inference.md)

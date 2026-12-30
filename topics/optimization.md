@@ -127,7 +127,25 @@ $$x_{t+1} = x_t - \eta \cdot \hat{m}_t / (\sqrt{\hat{v}_t} + \varepsilon)$$
 
 Typical hyperparameters: $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\varepsilon = 10^{-8}$, $\eta = 10^{-3}$.
 
-**AdamW:** decouples weight decay from the adaptive update — directly adds $\lambda x_t$ to the parameter update rather than adding $\lambda\|x\|^2$ to the loss (which distorts the Adam update). Empirically better for transformers.
+**AdamW:** decouples weight decay from the adaptive update — directly multiplies parameters by $(1 - \eta\lambda)$ rather than adding $\lambda\|x\|^2$ to the loss (which distorts the adaptive second-moment scaling). Standard baseline for transformer training.
+
+#### Modern Matrix-Aware Frontier Optimizers
+
+AdamW treats every weight entry independently (diagonal preconditioning). Recent frontier pretraining increasingly exploits the 2D matrix structure of hidden layers:
+
+**Shampoo & SOAP:** approximate full-matrix preconditioning for a weight matrix $W \in \mathbb{R}^{m \times n}$ via Kronecker-factored left and right preconditioners $L_t = \sum G_s G_s^\top$ and $R_t = \sum G_s^\top G_s$:
+
+$$W_{t+1} = W_t - \eta\, L_t^{-1/4}\, G_t\, R_t^{-1/4}$$
+
+SOAP runs AdamW inside Shampoo's eigenbasis, capturing cross-coordinate curvature while avoiding Shampoo's hyperparameter sensitivity.
+
+**Muon (MomentUm Orthogonalized by Newton-Schulz):** applies steepest descent under the **spectral norm** on 2D hidden weight matrices by orthogonalizing the momentum matrix $M_t \in \mathbb{R}^{m \times n}$ via 5 fast BF16 Newton-Schulz iterations (approximating the polar factor $UV^\top$ of $M_t = U\Sigma V^\top$ without computing an SVD):
+
+$$X_0 = \frac{M_t}{\|M_t\|_F}, \qquad X_{k+1} = a X_k + b (X_k X_k^\top) X_k + c (X_k X_k^\top)^2 X_k$$
+
+$$W_{t+1} = W_t - \eta\, X_5$$
+
+Because every singular value of the update is normalized to $\approx 1$, rare update directions are not drowned out by dominant directions. Muon uses only a single momentum buffer (half the optimizer state memory of AdamW) and consistently improves compute efficiency on LLM pretraining (typically paired with AdamW for 1D parameters, embeddings, and unembedding heads).
 
 ### Second-Order Methods
 
@@ -184,11 +202,14 @@ Prevents destabilizing large updates in RNNs and very deep transformers.
 
 **Learning rate scheduling:**
 
-| Schedule | Formula | Use Case |
+| Schedule | Formula / Structure | Use Case |
 |---|---|---|
-| Cosine annealing | $\eta_{\min} + \frac{1}{2}(\eta_{\max}-\eta_{\min})(1 + \cos\frac{\pi t}{T})$ | Most deep learning |
-| Linear warmup + cosine | Ramp $\eta$ from 0 to $\eta_{\max}$ over $n_\text{warm}$ steps, then cosine | LLM training |
+| Cosine annealing | $\eta_{\min} + \frac{1}{2}(\eta_{\max}-\eta_{\min})(1 + \cos\frac{\pi t}{T})$ | Fixed-horizon deep learning |
+| Linear warmup + cosine | Ramp $\eta$ from 0 to $\eta_{\max}$ over $n_\text{warm}$ steps, then cosine | Classical LLM pretraining |
+| **WSD (Warmup-Stable-Decay)** | Linear warmup → constant $\eta_{\max}$ plateau → rapid decay (10–20% of tokens) | **Frontier LLM pretraining** — allows continual training and on-demand checkpoint annealing without pre-committing to horizon $T$ |
 | Step decay | Multiply by $\gamma$ every $k$ epochs | Classical ML |
+
+**Critical Batch Size & Gradient Noise Scale:** mini-batch gradient variance scales as $\sigma^2/B$. McCandlish et al. (2018) define the **gradient noise scale** $B_{\text{noise}} = \frac{\text{tr}(\Sigma)}{\|\nabla L\|^2}$, which predicts the **critical batch size** $B_{\text{crit}}$ where doubling batch size transitions from linear step-count speedup ($B \ll B_{\text{crit}}$) to diminishing returns ($B \gg B_{\text{crit}}$). Knowing $B_{\text{crit}}$ governs how large a cluster can efficiently train a single model run. For width-invariant LR scaling ($\mu$P), see [Scaling & Training Dynamics](scaling-and-training-dynamics.md).
 
 ### Sharpness-Aware Minimization (SAM)
 
@@ -246,4 +267,5 @@ The definitive reference.
 9. Second-order methods — Newton, quasi-Newton, L-BFGS
 10. Non-smooth optimization — subgradients, proximal gradient, soft-thresholding
 11. Neural network loss landscape — saddle points, flat minima, SAM
-12. Learning rate schedules — warmup, cosine annealing, cyclical LR
+12. Learning rate schedules — warmup, cosine annealing, WSD (Warmup-Stable-Decay)
+13. Frontier pretraining optimization — Muon, Shampoo/SOAP, gradient noise scale, critical batch size

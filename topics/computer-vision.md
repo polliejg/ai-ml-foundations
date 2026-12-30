@@ -24,7 +24,7 @@ For a single-channel input $X \in \mathbb{R}^{H \times W}$ and kernel $K \in \ma
 
 $$(X \star K)[h, w] = \sum_{j=0}^{F-1}\sum_{k=0}^{F-1} X[h+j,\, w+k] \cdot K[j, k]$$
 
-Output spatial dimension: $H_{\text{out}} = (H - F + 2P)/S + 1$, where $P$ is padding and $S$ is stride. **Same padding** ($P = (F-1)/2$, $S = 1$) preserves spatial dimensions.
+Output spatial dimension: $H_{\text{out}} = \lfloor(H - F + 2P)/S\rfloor + 1$, where $P$ is padding and $S$ is stride. **Same padding** ($P = (F-1)/2$, $S = 1$ for odd $F$) preserves spatial dimensions.
 
 **Multiple channels:** for input $X \in \mathbb{R}^{H \times W \times C}$ and $C'$ output channels, use $C'$ kernels each of size $F \times F \times C$:
 
@@ -160,7 +160,7 @@ $$p_\theta(x_{t-1} \mid x_t) = \mathcal{N}\!\left(x_{t-1};\; \mu_\theta(x_t, t),
 
 $$\mu_\theta = \frac{1}{\sqrt{\alpha_t}}\!\left(x_t - \frac{\beta_t}{\sqrt{1-\bar{\alpha}_t}}\,\varepsilon_\theta(x_t, t)\right)$$
 
-Diffusion models underpin Stable Diffusion, DALL-E 3, and Imagen. They achieve higher quality and better mode coverage than GANs, at the cost of many denoising steps at inference (mitigated by DDIM, consistency models, and distillation).
+Diffusion models underpin Stable Diffusion, DALL-E 3, and Imagen. They achieve higher quality and better mode coverage than GANs, at the cost of many denoising steps at inference. Modern frontier image and video generators (Stable Diffusion 3, Flux, Sora-class models) generalize this via **Flow Matching / Rectified Flows** and **Diffusion Transformers (DiT)** — see [Generative & Multimodal Models](generative-and-multimodal.md).
 
 ### Vision Transformers (ViT)
 

@@ -108,23 +108,23 @@ To minimize $f(x)$ subject to $g(x) = 0$, form the **Lagrangian** $\mathcal{L}(x
 
 #### Layout Conventions
 
-Two competing conventions exist:
-- **Numerator layout (Jacobian):** $\frac{\partial y}{\partial x} \in \mathbb{R}^{m \times n}$ for $y \in \mathbb{R}^m$, $x \in \mathbb{R}^n$
-- **Denominator layout:** $\frac{\partial y}{\partial x} \in \mathbb{R}^{n \times m}$
+Two competing conventions exist for vector-by-vector derivatives:
+- **Numerator layout (Jacobian convention):** for $y \in \mathbb{R}^m$ and $x \in \mathbb{R}^n$, the Jacobian $J = \frac{\partial y}{\partial x} \in \mathbb{R}^{m \times n}$ has $J_{ij} = \frac{\partial y_i}{\partial x_j}$. In particular, for a scalar $L$, the Jacobian $\frac{\partial L}{\partial w} \in \mathbb{R}^{1 \times n}$ is a **row vector**.
+- **Denominator layout (gradient convention):** $\frac{\partial L}{\partial w} = \nabla_w L \in \mathbb{R}^{n}$ is a **column vector** matching the shape of $w$ (so parameter updates $w \leftarrow w - \eta \nabla_w L$ have matching shapes).
 
-This guide (consistent with the Jacobian definition above and most ML texts) uses **numerator layout**. Always check dimensions when reading papers — conventions are inconsistent across the literature.
+In this guide, we use the **Jacobian (numerator) layout** for vector-valued maps ($J \in \mathbb{R}^{m \times n}$, so the chain rule composes as $J_f J_g$) and write **gradients of scalar losses** $\nabla_w L$ (or $\frac{\partial L}{\partial W}$) with the **same shape as the parameter** ($n \times 1$ for vectors, $m \times n$ for matrices), matching PyTorch/JAX conventions. Always check shapes when reading papers.
 
 #### Key Identities
 
-For scalar loss $L$, weight vector $w \in \mathbb{R}^n$, and data matrix $X \in \mathbb{R}^{m \times n}$:
+For scalar loss $L$, weight vector $w \in \mathbb{R}^n$, and data matrix $X \in \mathbb{R}^{m \times n}$ (gradients shaped to match the differentiated variable):
 
-$$\frac{\partial (a^\top w)}{\partial w} = a$$
+$$\nabla_w (a^\top w) = a$$
 
-$$\frac{\partial (w^\top A w)}{\partial w} = 2Aw \quad \text{(if } A \text{ is symmetric)}$$
+$$\nabla_w (w^\top A w) = (A + A^\top)w = 2Aw \quad \text{(if } A \text{ is symmetric)}$$
 
-$$\frac{\partial \|Xw - y\|^2}{\partial w} = 2X^\top(Xw - y)$$
+$$\nabla_w \|Xw - y\|^2 = 2X^\top(Xw - y)$$
 
-$$\frac{\partial}{\partial A}\text{tr}(AB) = B^\top, \qquad \frac{\partial}{\partial A}\ln \det A = A^{-\top}$$
+$$\nabla_A \text{tr}(AB) = B^\top, \qquad \nabla_A \ln \det A = A^{-\top}$$
 
 #### The Differential Approach
 

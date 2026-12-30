@@ -167,7 +167,7 @@ graph LR
 
 $$f_m = \arg\min_f \sum_i L(y_i,\, F_{m-1}(x_i) + f(x_i)) \approx \arg\min_f \sum_i \left[-g_i \cdot f(x_i)\right]$$
 
-where $g_i = \partial L / \partial F\big|_{F = F_{m-1}}$ is the negative gradient (first-order approximation). **XGBoost** uses a second-order Taylor expansion (including the Hessian $h_i = \partial^2 L / \partial F^2$) for more precise tree fitting, and adds $L_1/L_2$ regularization on leaf weights. Gradient boosting is gradient descent in function space.
+where $g_i = \partial L / \partial F\big|_{F = F_{m-1}}$ is the gradient and $-g_i$ is the negative gradient (pseudo-residual, first-order approximation). **XGBoost** uses a second-order Taylor expansion (including the Hessian $h_i = \partial^2 L / \partial F^2$) for more precise tree fitting, and adds $L_1/L_2$ regularization on leaf weights. Gradient boosting is gradient descent in function space.
 
 ### K-Means Clustering
 

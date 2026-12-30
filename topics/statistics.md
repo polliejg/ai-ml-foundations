@@ -104,7 +104,7 @@ The **Gauss-Markov theorem:** $\hat{\beta}_{\text{OLS}}$ is the **BLUE** (Best L
 
 $$\hat{\beta}_{\text{Ridge}} = \arg\min_\beta \|y - X\beta\|^2 + \lambda\|\beta\|^2 = (X^\top X + \lambda I)^{-1}X^\top y$$
 
-The $\lambda I$ term makes the matrix invertible even when $X^\top X$ is singular. Shrinks all coefficients toward zero uniformly. MAP estimation with Gaussian prior $p(\beta) = \mathcal{N}(0, \frac{1}{\lambda}I)$.
+The $\lambda I$ term makes the matrix invertible even when $X^\top X$ is singular. Shrinks all coefficients toward zero uniformly. Under Gaussian noise $\varepsilon \sim \mathcal{N}(0, \sigma^2 I)$, Ridge is MAP estimation with Gaussian prior $p(\beta) = \mathcal{N}(0, \frac{\sigma^2}{\lambda}I)$.
 
 **LASSO ($L_1$):**
 
